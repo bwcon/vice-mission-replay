@@ -33,16 +33,16 @@ A replay is a session that you throw away:
 | Choose a chapter | Choose a mission |
 |---|---|
 | ![The list of chapters](docs/media/chapter-list.jpg) | ![The list of missions](docs/media/mission-list.jpg) |
-| **Choose a part** | **Find your favorites again** |
-| ![The parts of a mission](docs/media/scene-list.jpg) | ![The favorites](docs/media/favorites.jpg) |
-| **Get the newest names for parts** | **Read how to protect your saves** |
+| **Choose a part** | **Read the page and start** |
+| ![The parts of a mission](docs/media/scene-list.jpg) | ![The start page](docs/media/start-page.jpg) |
+| **Choose the place of the replay frame** | **Read how to protect your saves** |
 | ![The settings](docs/media/settings.jpg) | ![The rules for your saves](docs/media/save-rules.jpg) |
 
 **The menu**
 
 ![A clip of the menu](docs/media/clip-menu.webp)
 
-The menu design is by DeraFPV, the creator of [LeonidaFPV](https://github.com/0x-denzel/LeonidaFPV).
+The original menu had the design of DeraFPV, the creator of [LeonidaFPV](https://github.com/0x-denzel/LeonidaFPV).
 
 **Jump from part to part in a mission**
 
@@ -118,9 +118,9 @@ powershell -ExecutionPolicy Bypass -File tools\get-lists.ps1 -Game "GAME" -Vicer
 6. When you are done, **load your manual save**.
 7. Wait about a minute for the message "The autosave is your real story again". Do not quit the game before that. A message at the top reminds you.
 
-During a replay, you see REPLAY MODE on the screen. Press F5 in the mission to go to another part.
+During a replay, you see a small REPLAY MODE frame on the screen. Press F5 in the mission to go to another part.
 
-![A replay at the motel](docs/media/replay-mode.jpg)
+![The REPLAY MODE frame at the top right](docs/media/replay-mode.jpg)
 
 ## Your saves
 
@@ -175,7 +175,7 @@ Your saves are in a folder that ends with `data\7952987A\saves`. To find it, pas
 | Parts: give it a name | R | - |
 | Start page: change the replay method | Left, Right | D-pad left, right |
 | Start page: add or remove a favorite | F | - |
-| Settings: change the corner of the replay text | Left, Right | D-pad left, right |
+| Settings: change the place and the transparency of the replay text | Left, Right | D-pad left, right |
 
 ## Favorites and names
 
@@ -234,14 +234,15 @@ The file is `mods\MissionReplay\MissionReplay.ini`. Close the game, and write th
 | `pad` | The controller buttons for the menu, for example `pad=RB+View`. The names are LB, RB, LS, RS, View, Menu, A, B, X, Y, Up, Down, Left and Right. `none`: no buttons. | `LB+LS` |
 | `car` | `0`: the mod does not bring your car. | `1` |
 | `saves` | Your saves folder, only if the mod cannot find it. See [Your saves](#your-saves). | empty |
-| `corner` | The corner of the REPLAY MODE text. You can also change it in the menu, with "Replay text". | `top right` |
+| `corner` | The place of the REPLAY MODE frame: `top left`, `top center`, `top right`, `bottom left` or `bottom right`. You can also change it in the menu, with "Replay text". | `top right` |
+| `transparency` | How clear that frame is: `0`, `25`, `50`, `75` or `100`. The text always stays. You can also change it in the menu. | `75` |
 
 </details>
 
 <details>
 <summary>The page in VISE Menu</summary>
 
-If you have VISE Menu 0.5.0 or later, look in *Extensions & Custom Menus*, *Mission & Moments Replay*. There you can play a favorite, mark the part that you play now, send and update scene names, and move the replay text.
+If you have VISE Menu 0.5.0 or later, look in *Extensions & Custom Menus*, *Mission & Moments Replay*. There you can play a favorite, mark the part that you play now, send and update scene names, and change the place and the transparency of the replay text.
 
 </details>
 
@@ -263,7 +264,7 @@ You need the Visual Studio 2022 Build Tools. Run `tools\mission-replay\build.cmd
 
 This mod stands on the work of others:
 
-- **Menu design:** [DeraFPV](https://github.com/0x-denzel) (Chidera Okonkwo), the creator of [LeonidaFPV](https://github.com/0x-denzel/LeonidaFPV). The menu of this mod uses that design, with other colors. Thank you!
+- **Original menu design:** [DeraFPV](https://github.com/0x-denzel) (Chidera Okonkwo), the creator of [LeonidaFPV](https://github.com/0x-denzel/LeonidaFPV). The menu of version 1.7.1 had that design, with other colors. Thank you for the start!
 - **[Ethan Aldrich](https://github.com/0x000NULL)** made [ViceHook](https://github.com/0x000NULL/vicehook), which loads this mod and does the story jump. He also added the list of all 266 missions to it for this mod, and described the save format in his [save editor](https://projects.ethanaldrich.net/gta6-save-editor).
 - **[vicerpf](https://github.com/0x000NULL/vicerpf)**, also by Ethan Aldrich, reads the game files. `Get lists.cmd` uses it to make the mission data, the story pictures and the recaps on your PC. Without it, the mod has no mission data.
 - **[letilav0](https://github.com/letilav0)** made [VISE](https://github.com/letilav0/VISE), with the first description of mission parts, and the menu that can show our page.

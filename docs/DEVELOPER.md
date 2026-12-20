@@ -12,7 +12,7 @@ Players: read the [README](../README.md).
 | `tools/mission-replay/net_read.h` | Reads the list of good names from GitHub |
 | `tools/mission-replay/replay_car.inc` | Brings the current car of the player |
 | `tools/mission-replay/replay_partner.inc` | Asks the game to bring the partner |
-| `tools/mission-replay/menu_draw.inc` | Draws the menu, with the design of LeonidaFPV by DeraFPV: `buildPage` makes the content of a page, `drawMenu` draws it. Also the message cards: `say`, `sayWarn` and `sayGood` |
+| `tools/mission-replay/menu_draw.inc` | Draws the menu in the look "Slipstream", which all mods of bwcon share: `buildPage` makes the content of a page, `drawMenu` draws it. Also the message cards: `say`, `sayWarn` and `sayGood` |
 | `tools/mission-replay/ui`, `make_ui.py` | The pictures and fonts of the menu, and the script that makes the pictures. `make_ui.py render SHOT.txt OUT.png` draws a page that the test wrote in `build\fake` |
 | `tools/mission-replay/vise_page.inc` | The page in VISE Menu |
 | `tools/mission-replay/fakehost.cpp` | The test: the plugin with a fake ViceHook and a fake VISE Menu |

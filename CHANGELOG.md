@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.8.0
+
+- A new look for the menu, the messages and the REPLAY MODE text. All my mods get the same shape, and each mod keeps its own colors. The keys and the pages are the same as before.
+- The REPLAY MODE text is now a small frame in the top right corner. When you hold a gun, it moves a little to the left, so that it does not cover the ammo. On a loading screen, it is in the black bar above the picture. The message cards stand below it.
+- New setting Transparency: 0, 25, 50, 75 or 100%, and 75% at the start. At 100% the frame is gone, but the text stays, because it has the rules for your saves.
+- New place for the frame: top center. Settings show an example of the frame on the screen.
+- The original menu had the design of DeraFPV, the creator of LeonidaFPV. Thank you for the start!
+
 ## 1.7.1
 
 - A new menu in the style of Vice City FPV, in pink and cyan. Lists are on the left. The picture, the recap or the save rules are on the right. The menu design is by DeraFPV, the creator of LeonidaFPV.

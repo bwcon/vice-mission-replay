@@ -390,18 +390,27 @@ static const Stages* onlyScript(const std::vector<Stages>& all, const std::set<u
     return seen.empty() ? nullptr : one;
 }
 
-// The text block of the replay: its lines start at the same x. WIDTH is an estimate, because ViceHook cannot measure text.
-enum Corner { TOP_RIGHT, TOP_LEFT, BOTTOM_LEFT, BOTTOM_RIGHT, CORNERS };
-static const char* const kCornerNames[CORNERS] = {"top right", "top left", "bottom left", "bottom right"};
+// The place of the REPLAY MODE frame. The names and their order are the same as in HUD Meters.
+enum Corner { TOP_LEFT, TOP_CENTER, TOP_RIGHT, BOTTOM_LEFT, BOTTOM_RIGHT, CORNERS };
+static const char* const kCornerNames[CORNERS] = {"top left", "top center", "top right", "bottom left", "bottom right"};
 static int cornerOf(const std::string& name) {
     for (int i = 0; i < CORNERS; i++)
         if (name == kCornerNames[i]) return i;
     return TOP_RIGHT;
 }
+// How clear the frame is. At 100% the frame is gone, but the text never is: it has the rule "Do not save".
+constexpr int kClears = 5;
+static const char* const kClearNames[kClears] = {"0%", "25%", "50%", "75%", "100%"};
+static int clearOf(int percent) { return std::clamp((percent + 12) / 25, 0, kClears - 1); }
+constexpr float frameAlpha(int clear) { return 1 - 0.25f * static_cast<float>(clear); }
+constexpr float textAlpha(int clear) { return 1 - 0.1f * static_cast<float>(clear); }
+// Where the frame starts, in points of a screen that is WIDE x HIGH. At the top right it is in the corner, in the black bar
+// above the picture of a loading screen (about 100 points). The others stay clear of the bars, the compass and the map.
 struct Place { float x, y; };
-static Place blockAt(int corner, float width, float height) {
-    const bool right = corner == TOP_RIGHT || corner == BOTTOM_RIGHT, top = corner == TOP_RIGHT || corner == TOP_LEFT;
-    return {right ? 0.985f - width : 0.015f, top ? 0.104f : 0.80f - height};  // under the FPS text, above the map
+static Place blockAt(int corner, float width, float height, float wide, float high) {
+    const bool right = corner == TOP_RIGHT || corner == BOTTOM_RIGHT, bottom = corner == BOTTOM_LEFT || corner == BOTTOM_RIGHT;
+    return {corner == TOP_CENTER ? (wide - width) / 2 : right ? wide - 40 - width : 40,
+            bottom ? high * 0.80f - height : corner == TOP_RIGHT ? 10 : corner == TOP_CENTER ? 84 : high * 0.104f};
 }
 
 // The good names from all players. The workflow scene-names.yml puts each name there that the owner approved.
@@ -560,7 +569,10 @@ int main(int argc, char** argv) {
         assert(leftPlaces(rows, {}, c1).size() == 2 && leftPlaces(rows, {5}, c1).size() == 1 && leftPlaces(rows, {4, 6}, c1).empty() && leftPlaces(rows, {}, [](uint32_t) { return 7u; }).empty());
     }
     assert(cornerOf("bottom left") == BOTTOM_LEFT && cornerOf("") == TOP_RIGHT);
-    assert(blockAt(TOP_RIGHT, 0.2f, 0.1f).x < 0.79f && blockAt(TOP_LEFT, 0.2f, 0.1f).x < 0.02f && blockAt(BOTTOM_LEFT, 0.2f, 0.1f).y < 0.71f);
+    assert(blockAt(TOP_RIGHT, 400, 84, 1920, 1080).x == 1480 && blockAt(TOP_RIGHT, 400, 84, 1920, 1080).y + 84 < 100);
+    assert(blockAt(TOP_CENTER, 400, 84, 1920, 1080).x == 760 && blockAt(BOTTOM_LEFT, 400, 84, 1920, 1080).y + 84 < 865);
+    assert(clearOf(0) == 0 && clearOf(50) == 2 && clearOf(60) == 2 && clearOf(100) == 4 && clearOf(-5) == 0 && clearOf(999) == 4);
+    assert(frameAlpha(4) == 0 && textAlpha(4) > 0.5f);
     assert(askFor(stages, 0xF5C6C29F, 0).write == 0x33824F3B && askFor(stages, 0xF5C6C29F, 0).option == kSkip);
     assert(askFor(stages, 0xF5C6C29F, 1).write == 0xF5C6C29F && askFor(stages, 0xF5C6C29F, 1).option == kRetry);
     assert(askFor(stages, 0x33824F3B, 0).write == 0x33824F3B && askFor(stages, 0x33824F3B, 0).option == kRetry);
@@ -712,6 +724,21 @@ static void loadPlaces() {  // the memory stays until the game ends
     const HANDLE map = CreateFileMappingW(INVALID_HANDLE_VALUE, nullptr, PAGE_READWRITE, 0, sizeof(CardPlace) * kPlaces, name.c_str());
     if (void* p = map ? MapViewOfFile(map, FILE_MAP_ALL_ACCESS, 0, 0, sizeof(CardPlace) * kPlaces) : nullptr) g_places = static_cast<CardPlace*>(p);
 }
+// The REPLAY MODE frame at the top right takes the first place, so the cards of all mods stand below it. 0: not there.
+static void keepTop(float height) {
+    static int mine = -1;
+    static LONG64 wrote;
+    const LONG64 now = static_cast<LONG64>(GetTickCount64());
+    if (mine >= 0 && g_places[mine].until != wrote) mine = -1;  // a long pause: another card has the place now
+    if (height <= 0) {
+        if (mine >= 0) g_places[mine].until = 0, mine = -1;
+        return;
+    }
+    for (int i = 0; i < kPlaces && mine < 0; i++)
+        if (const LONG64 old = g_places[i].until; old <= now && InterlockedCompareExchange64(&g_places[i].until, now + 1000, old) == old) mine = i;
+    if (mine < 0) return;
+    g_places[mine].since = 1, g_places[mine].height = height, g_places[mine].until = wrote = now + 1000;
+}
 static void freePlace(int place) { if (place >= 0) g_places[place].until = 0; }
 static void say(std::string s, ULONGLONG shown = 0, Tone tone = INFO) {
     logf("%s", s.c_str());
@@ -755,6 +782,16 @@ static bool askBool(uint64_t id, const Args& a) {
     return callNative(id, a, r) && (r[0] & 0xFF);
 }
 
+// A gun or a throwable in the hand: then the game shows the ammo at the top right. Asked 4 times a second.
+static bool armed() {
+    static ULONGLONG next = 0;
+    static bool last = false;
+    if (GetTickCount64() < next) return last;
+    next = GetTickCount64() + 250;
+    uint64_t ped[2] = {};
+    return last = callNative(0x6471F11FF69D8A77ull, Args{}, ped) && (ped[0] || ped[1]) &&
+                  askBool(0xF5C1568E3496F097ull, Args{}.cell(ped[0]).cell(ped[1]).cell(6));  // IS_PED_ARMED: 2 explosives, 4 guns
+}
 static bool inVehicle() {
     uint64_t ped[2] = {}, car[2] = {};
     return callNative(0x6471F11FF69D8A77ull, Args{}, ped) && (ped[0] || ped[1]) &&
@@ -998,7 +1035,7 @@ static bool backupSaves(std::string& name) {
 
 // ---- Replay --------------------------------------------------------------------------------------
 
-static const char* const kVersion = "1.7.1";
+static const char* const kVersion = "1.8.0";
 enum Phase { IDLE, JUMPING, LANDING, REPLAY, SAVING, SURVEY };
 static Phase g_phase = IDLE;
 static Row g_now;
@@ -2662,7 +2699,7 @@ static void takeNames(Take how) {
     logf("scene names: choice %d, %zu in the list, %zu new, %zu own names are different", how, g_fresh.size(), changed, g_clashes.size());
 }
 // The Settings tab: replay text, send names if there are some, update names.
-static int settingRows() { return 2 + !g_names.empty(); }
+static int settingRows() { return 3 + !g_names.empty(); }  // place, transparency, (send,) update
 static int updateRow() { return settingRows() - 1; }
 static void showUpdateRow() { showChapters(T_SETTINGS), g_setSel = updateRow(); }
 static void chooseNames(Take how) {  // from the page
@@ -2699,13 +2736,18 @@ static bool tickUpdate() {
     return true;
 }
 
-static int g_corner;
+static int g_corner, g_clear;
 static void loadCorner() {
     wchar_t w[32];
     GetPrivateProfileStringW(L"MissionReplay", L"corner", L"top right", w, 32, iniPath().c_str());
     std::string name;
     for (const wchar_t* c = w; *c; c++) name += static_cast<char>(*c);
     g_corner = cornerOf(name);
+    g_clear = clearOf(GetPrivateProfileIntW(L"MissionReplay", L"transparency", 75, iniPath().c_str()));
+}
+static void setClear(int clear) {
+    g_clear = std::clamp(clear, 0, kClears - 1);
+    WritePrivateProfileStringW(L"MissionReplay", L"transparency", std::to_wstring(g_clear * 25).c_str(), iniPath().c_str());
 }
 static void setCorner(int corner) {
     g_corner = std::min<int>(CORNERS - 1, std::max(0, corner));
@@ -2737,6 +2779,8 @@ static void menuKey(const Press& press) {
         if (k == K_BACK) g_open = false;
         else if (!g_setSel && (k == K_OK || k == K_RIGHT)) setCorner((g_corner + 1) % CORNERS);
         else if (!g_setSel && k == K_LEFT) setCorner((g_corner + CORNERS - 1) % CORNERS);
+        else if (g_setSel == 1 && k == K_OK) setClear((g_clear + 1) % kClears);
+        else if (g_setSel == 1 && (k == K_LEFT || k == K_RIGHT)) setClear(g_clear + (k == K_RIGHT ? 1 : -1));
         else if (k == K_OK && g_setSel == updateRow()) updateNames();
         else if (k == K_OK) sendNames();
         else if (step) g_setSel = moveSel(g_setSel, step, settingRows(), !press.held);
@@ -2850,8 +2894,11 @@ static void drawStart() {
 
 static void draw() {
     g_view.measure();
-    if (g_phase == REPLAY) drawStatus(), drawStart();
+    const bool example = g_open && g_phase != REPLAY && g_level == L_SETTINGS && g_setSel < 2;  // the settings of the frame show it
+    if (g_phase == REPLAY) drawStatus(false), drawStart();
     if (g_open) drawMenu();
+    if (example) drawStatus(true);
+    else if (g_phase != REPLAY) keepTop(0), g_statusEnd = 0;
     drawMessages();
     if (g_leaked && g_phase == IDLE) drawBanner("This story is from a replay", "Do not save. Load your manual save.", WARN);
     // A player quit the game before the new autosave was there, so this stays until the confirmation.

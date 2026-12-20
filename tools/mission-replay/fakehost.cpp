@@ -165,6 +165,7 @@ static std::string runnerLine() {
 // One step every 200 ms. Only Safe Word is finished.
 static void step(int n) {
     static std::string names;
+    static float below;  // where the first card was under the card of the other mod
     switch (n) {
         case 0: {
             otherCard();
@@ -173,7 +174,7 @@ static void step(int n) {
             key(VK_F5);
             break;
         }
-        case 1: expect(shows("Mission & Moments Replay on: F5 or LB + LS"), "a card tells that the mod works"); expect(heightOf("Mission & Moments Replay on") > 0.12f, "it stands below the card of another mod"); expect(shows("Favorites") && shows("Chapter 3") && shows("1 finished mission") && shows("Safe Word") && shows("BACKSPACE") && shows("ESC"), "the menu opens on the chapters"); shot("chapters"); for (int i = 0; i < 3; i++) key('Q'); break;
+        case 1: expect(shows("Mission & Moments Replay on: F5 or LB + LS"), "a card tells that the mod works"); below = heightOf("Mission & Moments Replay on"), expect(below > 0.12f, "it stands below the card of another mod"); expect(shows("Favorites") && shows("Chapter 3") && shows("1 finished mission") && shows("Safe Word") && shows("BACKSPACE") && shows("ESC"), "the menu opens on the chapters"); shot("chapters"); for (int i = 0; i < 3; i++) key('Q'); break;
         case 2: expect(shows("No favorite moments yet"), "the favorites are empty"); shot("favorites-empty"); for (int i = 0; i < 3; i++) key('E'); break;
         case 3: key(VK_RETURN); break;
         case 4: expect(shows("Safe Word") && shows("A recap for this test"), "the mission is in the list, with its recap"); shot("missions"); key(VK_RETURN); break;
@@ -184,7 +185,7 @@ static void step(int n) {
         case 9: expect(shows("2. Test NAMe, F5?") && file("names.txt").find(" 0 Test NAMe, F5?") != std::string::npos, "Enter saves the name"); shot("parts"); key('R'); break;
         case 10: type("xx"); key(VK_ESCAPE); break;
         case 11: expect(shows("2. Test NAMe, F5?"), "Esc keeps the old name"); key(VK_BACK); key(VK_BACK); key('Q'); key('Q'); break;
-        case 12: expect(heightOf("Mission & Moments Replay on") > 0.03f && heightOf("Mission & Moments Replay on") < 0.07f, "and goes up when that card is gone"); expect(shows("Send scene names") && shows("1 new"), "the names can be sent"); shot("settings"); key(VK_UP); key(VK_UP); key(VK_RETURN); break;
+        case 12: expect(heightOf("Mission & Moments Replay on") > heightOf("Do not save. Load") && heightOf("Mission & Moments Replay on") < below, "and goes up when that card is gone, to below the replay frame"); expect(shows("REPLAY MODE") && heightOf("The mission: the part") < 0.03f && heightOf("Do not save. Load") < 0.06f, "Settings show an example of that frame, in the corner"); expect(shows("Send scene names") && shows("1 new"), "the names can be sent"); shot("settings"); key(VK_UP); key(VK_UP); key(VK_RETURN); break;
         case 13:
             names = file("send-names.url");
             expect(names.find("issues/new?template=scene-names.yml&version=") != std::string::npos && names.find("&title=%5BScene+names%5D+1+name&names=") != std::string::npos &&
@@ -193,7 +194,7 @@ static void step(int n) {
             key('Q');
             break;
         case 14: expect(shows("Safe Word: Test NAMe, F5?"), "the favorite has the new name"); shot("favorites"); key(VK_RETURN); break;
-        case 15: expect(shows("Starts at") && shows("Safe Word: Test NAMe, F5?") && shows("Save by hand before this") && shows("Never save by hand during the replay") && shows("Load your manual save when you are done"), "a favorite opens its start page"); shot("confirm"); key(VK_BACK); break;
+        case 15: expect(shows("Starts at") && shows("Safe Word: Test NAMe, F5?") && shows("Save by hand before this") && shows("Never save by hand during the replay") && shows("Load your manual save when you are done"), "a favorite opens its start page"); expect(heightOf("Load your manual save") > 0.3f && heightOf("Load your manual save") < 0.8f, "and the last rule for the saves is inside the window"); shot("confirm"); key(VK_BACK); break;
         case 16: expect(shows("Safe Word: Test"), "Back goes to the favorites"); key('F'), key(VK_BACK); break;
         case 17: expect(shows("Safe Word: Test") && !shows("remove it") && !file("favorites.txt").empty(), "Back keeps the favorite"); key(VK_LEFT), key(VK_RETURN); break;
         case 18: expect(shows("No favorite moments yet") && file("favorites.txt").empty(), "Left, then Enter removes a favorite"); key(VK_F5), g_pad = 0x0140; break;  // LB + LS
@@ -208,11 +209,11 @@ static void step(int n) {
         case 33:
             expect(!shows("MISSION & MOMENTS"), "our menu closes when VISE Menu opens");
             expect(row("Favorite") == "Safe Word", "the VISE page has the favorite");
-            expect(press("Mark the current moment") && press("Replay text", 2), "presses on the page");
+            expect(press("Mark the current moment") && press("Replay text", 3) && press("Transparency", 3), "presses on the page");
             break;
         case 34:
             expect(row("Mission & Moments Replay").find("while you play a mission") != std::string::npos, "no mark without a replay");
-            expect(file("MissionReplay.ini").find("bottom left") != std::string::npos, "the page changes a setting");
+            expect(file("MissionReplay.ini").find("bottom left") != std::string::npos && file("MissionReplay.ini").find("transparency=75") != std::string::npos, "the page changes the settings");
             press("Play this favorite");
             break;
         case 35: expect(row("Mission & Moments Replay").find("Close this menu") != std::string::npos && !shows("Your saves are backed up"), "it waits until VISE Menu closes"); open(0); break;
@@ -258,9 +259,9 @@ static void step(int n) {
         // The saves. No step uses the real saves of this PC: main() moves APPDATA and LOCALAPPDATA to build\fake.
         case 81: expect(shows("Protect your saves") && shows("Only this brings your real story back"), "the About tab has the rules for the saves"); shot("about"); key(VK_DOWN), key(VK_RETURN); break;
         case 82: expect(shows("your browser has the page"), "and it opens the page of the mod"); key(VK_DOWN); break;
-        case 83: expect(shows("By: Wozman (bwcon)") && shows("Credits and licenses") && shows("Mission & Moments Replay GPL-3.0"), "the credits, with the name of the mod as the heading"); expect(shows("by DeraFPV, the creator of LeonidaFPV"), "and with thanks for the menu design"); shot("credits"); key('Q'), key(VK_RIGHT); break;
-        case 84: expect(shows("bottom right") && file("MissionReplay.ini").find("bottom right") != std::string::npos, "Settings: Right changes the corner"); key(VK_LEFT), key('E'), key('E'), key(VK_RETURN), key(VK_RETURN), key(VK_RETURN); break;
-        case 85: expect(shows("Before you start") && shows("Starts at") && shows("The beginning"), "the start page"); key(VK_UP), key(VK_RIGHT); break;
+        case 83: expect(shows("By: Wozman (bwcon)") && shows("Credits and licenses") && shows("Mission & Moments Replay GPL-3.0"), "the credits, with the name of the mod as the heading"); expect(shows("DeraFPV, the creator of LeonidaFPV. Thank you"), "and with thanks for the original menu design"); shot("credits"); key('Q'), key(VK_RIGHT); break;
+        case 84: expect(shows("bottom right") && file("MissionReplay.ini").find("bottom right") != std::string::npos, "Settings: Right changes the corner"); expect(shows("75%") && heightOf("The mission: the part") > 0.6f, "and the example goes there"); key(VK_DOWN), key(VK_RIGHT), key(VK_RIGHT), key(VK_UP), key(VK_LEFT), key('E'), key('E'), key(VK_RETURN), key(VK_RETURN), key(VK_RETURN); break;
+        case 85: expect(!shows("The mission: the part") && file("MissionReplay.ini").find("transparency=100") != std::string::npos, "the slider stops at 100%, and the example goes away"); expect(shows("Before you start") && shows("Starts at") && shows("The beginning"), "the start page"); key(VK_UP), key(VK_RIGHT); break;
         case 86: expect(file("favorites.txt").empty() && shows("Before you start"), "its favorite row removes the favorite"); key(VK_RETURN); break;
         case 87: expect(file("favorites.txt") == "ban_safe 00000000\n", "and adds it again"); key(VK_UP), key(VK_RETURN); break;
         case 88: expect(shows("From the beginning") && shows("The whole mission"), "its part row goes to the parts"); for (int i = 0; i < 9; i++) key(VK_DOWN); break;
@@ -325,11 +326,11 @@ API void drawText(const char* t, float x, float y, float size, uint32_t c, int a
 API int createTexture(const char* path) { return g_files.push_back("i" + std::to_string(g_files.size()) + '\t' + path), static_cast<int>(g_files.size()) - 1; }
 API void drawImage(int id, float x, float y, float w, float h, float a) { line("I\t%d\t%f\t%f\t%f\t%f\t%f\n", id, x, y, w, h, a); }
 #ifndef OLD_HOOK  // what ViceHook 0.15.0 has. The test runs a second time without these, as with an older ViceHook
-static std::vector<std::pair<std::wstring, int>> g_faces;  // numbers from 64
-API int createFont(const char* path, int weight, BOOL) {
+static std::vector<std::pair<std::wstring, int>> g_faces;  // numbers from 64. The weight is below 0 for italic
+API int createFont(const char* path, int weight, BOOL italic) {
     AddFontResourceExA(path, FR_PRIVATE, nullptr);
     const int id = 64 + static_cast<int>(g_faces.size());
-    g_faces.push_back({weight == 500 ? L"Saira Condensed Medium" : weight == 600 ? L"Saira Condensed SemiBold" : L"Saira Condensed Bold", weight});
+    g_faces.push_back({strstr(path, "Goldman") ? L"Goldman Slanted" : weight == 500 ? L"Chakra Petch Medium" : L"Chakra Petch", italic ? -weight : weight});
     return g_files.push_back("f" + std::to_string(id) + '\t' + path), id;
 }
 API float getTextWidthFont(const char* t, float size, int font) {
@@ -337,7 +338,7 @@ API float getTextWidthFont(const char* t, float size, int font) {
     const int n = MultiByteToWideChar(CP_UTF8, 0, t, -1, w, 1024) - 1;
     const HDC dc = CreateCompatibleDC(nullptr);
     const auto& f = g_faces.at(font - 64);
-    const HFONT own = CreateFontW(-1000, 0, 0, 0, f.second, 0, 0, 0, DEFAULT_CHARSET, 0, 0, 0, 0, f.first.c_str());
+    const HFONT own = CreateFontW(-1000, 0, 0, 0, abs(f.second), f.second < 0, 0, 0, DEFAULT_CHARSET, 0, 0, 0, 0, f.first.c_str());
     SelectObject(dc, own);
     SIZE s{};
     GetTextExtentPoint32W(dc, w, n, &s);

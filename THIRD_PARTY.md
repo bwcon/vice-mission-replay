@@ -14,8 +14,9 @@
 
 ## The look of the menu
 
-- The layout, the sizes and the kinds of rows in `tools/mission-replay/menu_draw.inc` come from LeonidaFPV by DeraFPV (Chidera Okonkwo), GPL-3.0, https://github.com/0x-denzel/LeonidaFPV, by way of the menu of Vice City FPV by bwcon, GPL-3.0.
-- The letters are Saira Condensed, Copyright 2020 The Saira Project Authors (https://github.com/Omnibus-Type/Saira), SIL Open Font License 1.1. The full text is in `tools/mission-replay/ui/Saira-OFL.txt`, and in the zip in `MissionReplay/ui`.
+- The shape of the menu is our own. The original menu of this mod (version 1.7.1) had the layout of LeonidaFPV, and the kinds of rows and the page parts in `tools/mission-replay/menu_draw.inc` still come from there: LeonidaFPV by DeraFPV (Chidera Okonkwo), GPL-3.0, https://github.com/0x-denzel/LeonidaFPV, by way of the menu of Vice City FPV by bwcon, GPL-3.0.
+- The text is Chakra Petch, Copyright 2018 The Chakra Petch Project Authors (https://github.com/m4rc1e/Chakra-Petch), SIL Open Font License 1.1. The full text is in `tools/mission-replay/ui/OFL-chakrapetch.txt`, and in the zip in `MissionReplay/ui`.
+- The titles are Goldman Slanted, a changed copy of Goldman Bold, Copyright 2018 The Goldman Project Authors (https://github.com/magictype/goldman), SIL Open Font License 1.1. Our changes: the letters lean 10 degrees, and the space is wider. The full text is in `tools/mission-replay/ui/OFL-goldman.txt`, and in the zip in `MissionReplay/ui`.
 - `tools/mission-replay/make_ui.py` makes the other pictures in the folder `ui`.
 
 ## Facts without code

@@ -1,27 +1,39 @@
-# Makes the small pictures of the menu in the folder ui, at twice the size of a 1080p screen. Needs Pillow.
+# Makes the small pictures of the menu in the folder ui, at twice the size of a 1080p screen, in the look Slipstream. Needs Pillow.
 # render SHOT.txt OUT.png [BACKGROUND]: draws what fakehost.cpp wrote in build\fake, to look at a page without the game.
 import os, sys
 from PIL import Image, ImageChops, ImageDraw, ImageFont, ImageOps
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 UI = os.path.join(HERE, 'ui')
-PINK, CYAN, GLASS, DARK = (255, 61, 139), (25, 180, 216), (28, 22, 30), (18, 15, 20)
-S, AA = 2, 4
+PINK, MIDDLE, CYAN, ACCENT, WHITE = (255, 61, 139), (140, 121, 178), (25, 180, 216), (111, 224, 247), (255, 255, 255)
+TOP, LOW = (30, 35, 80), (14, 16, 41)
+S, AA, LEAN = 2, 4, 0.14
 
 
-def mask(w, h, r, corners=(1, 1, 1, 1)):  # corners: top left, top right, bottom right, bottom left
-    m = Image.new('L', (w * S * AA, h * S * AA))
-    ImageDraw.Draw(m).rounded_rectangle([0, 0, m.width - 1, m.height - 1], r * S * AA, 255, corners=tuple(map(bool, corners)))
-    return m.resize((w * S, h * S), Image.LANCZOS)
+def shape(w, h, points):  # points are in pixels of a 1080p screen
+    m = Image.new('L', (round(w * S) * AA, round(h * S) * AA))
+    ImageDraw.Draw(m).polygon([(x * S * AA, y * S * AA) for x, y in points], 255)
+    return m.resize((round(w * S), round(h * S)), Image.LANCZOS)
 
 
-def across(w, h, stops):  # a gradient from left to right
-    line = Image.new('RGB', (w * S, 1))
-    for x in range(w * S):
-        t = x / (w * S - 1) * (len(stops) - 1)
-        i = min(int(t), len(stops) - 2)
-        line.putpixel((x, 0), tuple(round(a + (b - a) * (t - i)) for a, b in zip(stops[i], stops[i + 1])))
-    return line.resize((w * S, h * S))
+def leaning(w, h, x=0, y=0, of=None):  # a box that leans to the right. of: the size of the picture, if it is bigger
+    k = LEAN * h
+    W, H = of or (w + k, h)
+    return shape(W, H, [(x + k, y), (x + k + w, y), (x + w, y + h), (x, y + h)])
+
+
+def mix(a, b, t):
+    return tuple(round(p + (q - p) * t) for p, q in zip(a, b))
+
+
+def gradient(size, stops, down=False):
+    n = size[1] if down else size[0]
+    line = Image.new('RGB', (1, n) if down else (n, 1))
+    for i in range(n):
+        t = i / max(1, n - 1) * (len(stops) - 1)
+        j = min(int(t), len(stops) - 2)
+        line.putpixel((0, i) if down else (i, 0), mix(stops[j], stops[j + 1], t - j))
+    return line.resize(size)
 
 
 def save(name, color, alpha):
@@ -30,40 +42,59 @@ def save(name, color, alpha):
     img.save(os.path.join(UI, name + '.png'), optimize=True)
 
 
-def plain(name, w, h, r, rgb, a, corners=(1, 1, 1, 1), edge=None):
-    m = mask(w, h, r, corners)
-    img = Image.new('RGB', m.size, rgb)
-    alpha = m.point(lambda v: round(v * a))
-    if edge:  # a line of one pixel of a 1080p screen
-        inner = Image.new('L', m.size)
-        inner.paste(mask(w - 1, h - 1, r - 0.5, corners).resize((w * S - 2 * S, h * S - 2 * S)), (S, S))
-        ring = ImageChops.subtract(m, inner)
-        img.paste(edge[0], mask=ring.point(lambda v: round(v * edge[1])))
-        alpha = ImageChops.lighter(alpha, ring.point(lambda v: round(v * max(a, edge[1]))))
+def bright(name, w, h):
+    m = leaning(w, h)
+    save(name, gradient(m.size, [PINK, MIDDLE, CYAN]), m)
+
+
+def glass(name, w, h, line=0):  # a window: darker at the bottom, and a bright line of LINE pixels at the top
+    m = leaning(w, h)
+    img = gradient(m.size, [TOP, LOW], True)
+    alpha = ImageChops.multiply(m, gradient(m.size, [(round(255 * 0.93),) * 3, (round(255 * 0.96),) * 3], True).convert('L'))
+    if line:
+        img.paste(gradient((m.width, line * S), [PINK, MIDDLE, CYAN]), (0, 0))
+        alpha.paste(m.crop((0, 0, m.width, line * S)), (0, 0))
     save(name, img, alpha)
 
 
+def flat(name, m, rgb, a=1.0):
+    save(name, Image.new('RGB', m.size, rgb), m.point(lambda v: round(v * a)))
+
+
+def title():  # the card for the name of the mod, and its shadow. kTitleW in menu_draw.inc is this width
+    font = ImageFont.truetype(os.path.join(UI, 'GoldmanSlanted-Bold.ttf'), 480)
+    w = round(font.getlength('MISSION & MOMENTS REPLAY') / 10) + 80
+    code = open(os.path.join(HERE, 'menu_draw.inc'), encoding='utf8').read()
+    assert 'kTitleW = %d' % w in code, 'kTitleW must be %d' % w
+    k = LEAN * 82
+    size = (w + k + 10, 92)
+    card, shadow = leaning(w, 82, 0, 0, size), leaning(w, 82, 10, 10, size)
+    img = Image.new('RGBA', card.size, LOW + (0,))
+    img.putalpha(shadow.point(lambda v: round(v * 0.75)))
+    front = gradient(card.size, [PINK, MIDDLE, CYAN]).convert('RGBA')
+    front.putalpha(card)
+    Image.alpha_composite(img, front).save(os.path.join(UI, 'title.png'), optimize=True)
+
+
 def make():
-    plain('row', 580, 52, 9, DARK, 0.72)
-    save('row_on', across(580, 52, [PINK, CYAN]), mask(580, 52, 9))
-    save('pill', across(112, 28, [PINK, CYAN]), mask(112, 28, 6))
-    save('dot', across(34, 34, [PINK, CYAN]), mask(34, 34, 17))
-    plain('panel', 1440, 620, 16, GLASS, 0.85, (0, 1, 1, 1), ((255, 255, 255), 0.14))
-    plain('card_top', 520, 40, 12, GLASS, 0.9, edge=((255, 255, 255), 0.14))
-    card = Image.open(os.path.join(UI, 'card_top.png'))
-    card.crop((0, 0, card.width, 14 * S)).save(os.path.join(UI, 'card_top.png'))
-    card.crop((0, card.height - 14 * S, card.width, card.height)).save(os.path.join(UI, 'card_end.png'))
-    save('bar', across(64, 6, [PINK, CYAN]).rotate(-90, expand=True), mask(6, 64, 3))
-    plain('tabs', 914, 76, 14, GLASS, 0.62, (1, 1, 0, 0))
-    plain('tabs_one', 244, 76, 14, GLASS, 0.62, (1, 1, 0, 0))
-    plain('key', 64, 40, 5, (255, 255, 255), 0.24)
-    plain('field', 580, 60, 9, (0, 0, 0), 0.5, edge=(PINK, 1))
-    tab = across(128, 76, [PINK, CYAN, PINK])
-    tab.paste(PINK, (0, 0, tab.width, 70 * S))
-    fade = Image.new('L', tab.size, 255)
-    for y in range(70 * S):
-        fade.paste(round(255 * (0.03 + 0.39 * y / (70 * S))), (0, y, tab.width, y + 1))
-    save('tab_on', tab, fade)
+    title()
+    glass('left', 590, 640, 5)
+    glass('right', 690, 640, 5)
+    glass('keys', 1292, 48)
+    glass('tab', 210, 56)
+    flat('tab_on', leaning(230, 56), ACCENT)
+    for name, w, h in (('row', 566, 58), ('row_more', 550, 58), ('low', 566, 53), ('low_more', 550, 53), ('step', 42, 36), ('pill', 110, 24)):
+        bright(name, w, h)
+    for name, rgb in (('arrow', ACCENT), ('arrow_on', WHITE)):
+        flat(name, shape(10, 16, [(0, 0), (10, 8), (0, 16)]), rgb)
+        flat(name + '_back', shape(10, 16, [(10, 0), (0, 8), (10, 16)]), rgb)
+    outer = leaning(538, 58)  # the field for a name: dark, with a thin bright edge
+    inner = leaning(534, 54, 2, 2, (538 + LEAN * 58, 58))
+    img = Image.new('RGB', outer.size)
+    edge = ImageChops.subtract(outer, inner)
+    img.paste(ACCENT, mask=edge)
+    save('field', img, ImageChops.lighter(inner.point(lambda v: v // 2), edge))
+    save('bar', gradient((6 * S, 64 * S), [PINK, MIDDLE, CYAN], True), Image.new('L', (6 * S, 64 * S), 255))
 
 
 def render(shot, out, back=None):

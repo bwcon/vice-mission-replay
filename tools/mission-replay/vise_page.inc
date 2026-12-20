@@ -26,12 +26,12 @@ struct VmExt {
     int (*setInfo)(VmHandle, const char* text);
 };
 
-enum VmRow { V_FAVORITE, V_OPEN, V_MARK, V_MENU, V_SEND, V_UPDATE, V_CORNER };
+enum VmRow { V_FAVORITE, V_OPEN, V_MARK, V_MENU, V_SEND, V_UPDATE, V_CORNER, V_CLEAR };
 static const VmExt* g_vm;  // the menu that has our page now
-static VmHandle g_vmPage, g_vmInfoRow, g_vmCorner;
+static VmHandle g_vmPage, g_vmInfoRow, g_vmCorner, g_vmClear;
 static std::string g_vmInfo;
 static std::vector<std::string> g_vmNames;  // the favorites on the page, in the order of g_favRows
-static int g_vmPick, g_vmCornerShown;
+static int g_vmPick, g_vmCornerShown, g_vmClearShown;
 static int g_vmLater = -1;                   // V_OPEN or V_MENU: to do when VISE Menu closes
 struct VmPress { int row; int32_t value; };
 static SRWLOCK g_vmLock = SRWLOCK_INIT;
@@ -66,7 +66,7 @@ static bool vmAdd(const VmExt* e) {
     g_vm = e;
     g_vmNames = vmFavorites();
     g_vmPick = 0;
-    g_vmCornerShown = g_corner;
+    g_vmCornerShown = g_corner, g_vmClearShown = g_clear;
     std::vector<const char*> names;
     for (const std::string& n : g_vmNames) names.push_back(n.c_str());
     if (names.empty()) names.push_back("None yet");
@@ -80,7 +80,8 @@ static bool vmAdd(const VmExt* e) {
     ok &= !e->registerAction(page, "Open the Mission & Moments Replay menu", "All missions and parts. It opens when you close this menu.", vmAction, user(V_MENU), &h);
     ok &= !e->registerAction(page, "Send scene names", "Opens a form in your browser with the names that you gave to parts.", vmAction, user(V_SEND), &h);
     ok &= !e->registerAction(page, "Update scene names", "Gets the newest names for parts from GitHub. The names that you typed stay.", vmAction, user(V_UPDATE), &h);
-    ok &= !e->registerList(page, "Replay text", "The corner of the REPLAY MODE text.", kCornerNames, CORNERS, g_corner, vmPress, user(V_CORNER), &g_vmCorner);
+    ok &= !e->registerList(page, "Replay text", "The place of the REPLAY MODE frame.", kCornerNames, CORNERS, g_corner, vmPress, user(V_CORNER), &g_vmCorner);
+    ok &= !e->registerList(page, "Transparency", "How clear the REPLAY MODE frame is. The text always stays.", kClearNames, kClears, g_clear, vmPress, user(V_CLEAR), &g_vmClear);
     if (!ok) vmRemove();
     return ok;
 }
@@ -105,6 +106,7 @@ static void vmApply(const VmPress& p) {
     switch (p.row) {
         case V_FAVORITE: g_vmPick = p.value; break;
         case V_CORNER: setCorner(g_vmCornerShown = p.value); break;
+        case V_CLEAR: setClear(g_vmClearShown = p.value); break;
         case V_SEND: sendNames(), vmSay(g_names.empty() ? "No scene names yet: press R on a part in the F5 menu" : "Your browser has the form. Read it and press Create"); break;
         case V_UPDATE: updateNames(), vmSay(g_updateSay); break;
         case V_MARK:
@@ -155,6 +157,7 @@ static void visePage() {
         if (vmFavorites() != g_vmNames) vmRemove(), vmAdd(findViseMenu());
         else vmSay(g_vmInfo);
         if (g_vm && g_corner != g_vmCornerShown) g_vm->setList(g_vmCorner, g_vmCornerShown = g_corner);
+        if (g_vm && g_clear != g_vmClearShown) g_vm->setList(g_vmClear, g_vmClearShown = g_clear);
     } else if (padFree() && !open && g_vmLater >= 0 && menuAllowed()) {
         const int what = g_vmLater;
         g_vmLater = -1;
