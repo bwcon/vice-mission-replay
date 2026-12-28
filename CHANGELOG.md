@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.8.1
+
+- Fix: `Get lists.cmd` stopped with "vicerpf could not read the start places" when the path of the Windows temp folder had an accent or a special letter, for example from the user name. Then the menu had no mission data.
+- Fix: `Get lists.cmd` with your own newer vicerpf (for example 0.9.9 or 0.16.0) left out the start rules of 112 missions. Now it makes the same lists as with version 0.3.3.
+- Fix: in the native mode of Tequila, the start of a scene inside a mission and the reading of the current stage did not work. The mod did not know the game file of that mode, although it is the same build.
+- Fix: with my 3D mod, the black bar above a cutscene covered the REPLAY MODE frame and the message cards in the top right corner. Now they stand below the bar while the cutscene runs. Without the 3D mod, they stay where they were.
+- New file `MissionReplay.manifest.ini`. Copy it into `mods` beside `MissionReplay.asi`. If you turned on the update check of ViceHook, ViceMenu > Mods shows when a newer version of the mod is on GitHub. Nothing downloads by itself.
+
 ## 1.8.0
 
 - A new look for the menu, the messages and the REPLAY MODE text. All my mods get the same shape, and each mod keeps its own colors. The keys and the pages are the same as before.

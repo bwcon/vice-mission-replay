@@ -31,9 +31,10 @@ Players: read the [README](../README.md).
 
 1. Install the Visual Studio 2022 Build Tools.
 2. Run `tools\mission-replay\build.cmd`. It builds the self-test, runs it and the test of the save scripts, and builds `tools\mission-replay\build\MissionReplay.asi`.
-3. Run `tools\package.ps1 -Version 0.14.0`, with your version. The zip is in `dist`.
+3. Set the new version in `kVersion` in `MissionReplay.cpp` and in `version` in `tools\mission-replay\MissionReplay.manifest.ini`. Do this for each release.
+4. Run `tools\package.ps1 -Version 0.14.0`, with your version. It stops if one of the two versions is different. The zip is in `dist`.
 
-The version is in `kVersion` in `MissionReplay.cpp`.
+The manifest tells the update check of ViceHook where the releases are. If the player turned the check on, ViceMenu > Mods shows when a newer version is on GitHub. Nothing downloads by itself. The manifest has no `min_vicehook` and no `exports`: if one of them is not met, ViceHook does not load the plugin.
 
 ## How a replay works
 

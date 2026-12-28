@@ -13,7 +13,6 @@
 #define NOMINMAX
 #define _CRT_SECURE_NO_WARNINGS
 #include <windows.h>
-#include <psapi.h>
 #include <shellapi.h>
 #include <algorithm>
 #include <atomic>
@@ -412,11 +411,22 @@ static Place blockAt(int corner, float width, float height, float wide, float hi
     return {corner == TOP_CENTER ? (wide - width) / 2 : right ? wide - 40 - width : 40,
             bottom ? high * 0.80f - height : corner == TOP_RIGHT ? 10 : corner == TOP_CENTER ? 84 : high * 0.104f};
 }
+// How high the black bar above the picture of a cutscene is, in the same points: the picture is 2:1. Measured at 16:9: 60 of 1080.
+static float barHigh(float wide, float high) { return std::max(60.0f, (high - wide / 2) / 2); }
 
 // The good names from all players. The workflow scene-names.yml puts each name there that the owner approved.
 static const wchar_t* const kNamesHost = L"raw.githubusercontent.com";
 static const wchar_t* const kNamesPath = L"/bwcon/vice-mission-replay/main/tools/stages/player_names.txt";
 constexpr size_t kNamesBytes = 1 << 20;
+
+// The addresses in this file are of build 1.0.2.1: its build time and size. A native runner can have the same code at the same
+// places, with sections of its own behind it, so a larger image is fine. Size alone would let a later build in.
+static bool rightBuild(const unsigned char* image) {
+    const auto* dos = reinterpret_cast<const IMAGE_DOS_HEADER*>(image);
+    if (dos->e_magic != IMAGE_DOS_SIGNATURE || dos->e_lfanew < 0 || dos->e_lfanew > 0xE00) return false;  // the headers are in the first page
+    const auto* nt = reinterpret_cast<const IMAGE_NT_HEADERS64*>(image + dos->e_lfanew);
+    return nt->Signature == IMAGE_NT_SIGNATURE && nt->FileHeader.TimeDateStamp == 0x6AF783D4 && nt->OptionalHeader.SizeOfImage >= 0xB06D000;
+}
 
 #ifdef MR_SELFTEST
 #undef NDEBUG
@@ -445,6 +455,18 @@ int main(int argc, char** argv) {
         stampSave(data, info, kViceCityDay);
         printf("good %d, after the stamp %d, story the same %d\n", good, goodSave(data, info), old.substr(0x170) == data.substr(0x170));
         return 0;
+    }
+    {
+        unsigned char page[0x1000] = {};
+        auto* dos = reinterpret_cast<IMAGE_DOS_HEADER*>(page);
+        auto* nt = reinterpret_cast<IMAGE_NT_HEADERS64*>(page + 0x80);
+        assert(!rightBuild(page));
+        dos->e_magic = IMAGE_DOS_SIGNATURE, dos->e_lfanew = 0x80, nt->Signature = IMAGE_NT_SIGNATURE;
+        auto fits = [&](DWORD time, DWORD size) { return nt->FileHeader.TimeDateStamp = time, nt->OptionalHeader.SizeOfImage = size, rightBuild(page); };
+        assert(fits(0x6AF783D4, 0xB06D000) && fits(0x6AF783D4, 0xB073000));  // the game, and a native runner with two more sections
+        assert(!fits(0x6AF783D4, 0xB06C000) && !fits(0x6AF783D5, 0xB06D000) && !fits(0x6AF783D5, 0xB073000));
+        dos->e_lfanew = 0x7FFFFFFF;
+        assert(!fits(0x6AF783D4, 0xB06D000));
     }
     std::string id;
     Vec v;
@@ -571,6 +593,7 @@ int main(int argc, char** argv) {
     assert(cornerOf("bottom left") == BOTTOM_LEFT && cornerOf("") == TOP_RIGHT);
     assert(blockAt(TOP_RIGHT, 400, 84, 1920, 1080).x == 1480 && blockAt(TOP_RIGHT, 400, 84, 1920, 1080).y + 84 < 100);
     assert(blockAt(TOP_CENTER, 400, 84, 1920, 1080).x == 760 && blockAt(BOTTOM_LEFT, 400, 84, 1920, 1080).y + 84 < 865);
+    assert(barHigh(1920, 1080) == 60 && barHigh(1728, 1080) == 108 && barHigh(3840, 1080) == 60);
     assert(clearOf(0) == 0 && clearOf(50) == 2 && clearOf(60) == 2 && clearOf(100) == 4 && clearOf(-5) == 0 && clearOf(999) == 4);
     assert(frameAlpha(4) == 0 && textAlpha(4) > 0.5f);
     assert(askFor(stages, 0xF5C6C29F, 0).write == 0x33824F3B && askFor(stages, 0xF5C6C29F, 0).option == kSkip);
@@ -1035,7 +1058,7 @@ static bool backupSaves(std::string& name) {
 
 // ---- Replay --------------------------------------------------------------------------------------
 
-static const char* const kVersion = "1.8.0";
+static const char* const kVersion = "1.8.1";
 enum Phase { IDLE, JUMPING, LANDING, REPLAY, SAVING, SURVEY };
 static Phase g_phase = IDLE;
 static Row g_now;
@@ -1094,14 +1117,12 @@ static void clearDone(const std::set<uint32_t>& active) {
     logf("complete flags cleared: %d", n);
 }
 
-// The game image, from ViceHook. The addresses in this file are of build 1.0.2.1, so check its size. 0: another build.
-// A search for a module of that size does not find the loaded scripts.
+// The game image, from ViceHook. 0: another build. A search for a module of that size does not find the loaded scripts.
 static uint64_t gameImage() {
     static uint64_t base = 0;
-    MODULEINFO m{};
     if (base || !vhGameBase) return base;
-    HMODULE image = static_cast<HMODULE>(vhGameBase());
-    if (image && K32GetModuleInformation(GetCurrentProcess(), image, &m, sizeof(m)) && m.SizeOfImage == 0xB06D000) base = reinterpret_cast<uint64_t>(image);
+    const auto* image = static_cast<const unsigned char*>(vhGameBase());
+    if (image && rightBuild(image)) base = reinterpret_cast<uint64_t>(image);
     return base;
 }
 
@@ -2894,6 +2915,7 @@ static void drawStart() {
 
 static void draw() {
     g_view.measure();
+    moveCorner(), g_frameTop = false;
     const bool example = g_open && g_phase != REPLAY && g_level == L_SETTINGS && g_setSel < 2;  // the settings of the frame show it
     if (g_phase == REPLAY) drawStatus(false), drawStart();
     if (g_open) drawMenu();

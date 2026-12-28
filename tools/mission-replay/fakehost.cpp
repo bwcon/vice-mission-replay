@@ -162,6 +162,12 @@ static std::string runnerLine() {
     return b;
 }
 
+static bool g_cut;  // a cutscene runs
+static void startOf3d() {  // a library with the name of the 3D mod
+    const std::string to = g_dir + "\\vice_city_3d.dll";
+    CopyFileA((g_dir + "\\vise-menu.asi").c_str(), to.c_str(), FALSE), LoadLibraryA(to.c_str());
+}
+
 // One step every 200 ms. Only Safe Word is finished.
 static void step(int n) {
     static std::string names;
@@ -175,25 +181,27 @@ static void step(int n) {
             break;
         }
         case 1: expect(shows("Mission & Moments Replay on: F5 or LB + LS"), "a card tells that the mod works"); below = heightOf("Mission & Moments Replay on"), expect(below > 0.12f, "it stands below the card of another mod"); expect(shows("Favorites") && shows("Chapter 3") && shows("1 finished mission") && shows("Safe Word") && shows("BACKSPACE") && shows("ESC"), "the menu opens on the chapters"); shot("chapters"); for (int i = 0; i < 3; i++) key('Q'); break;
-        case 2: expect(shows("No favorite moments yet"), "the favorites are empty"); shot("favorites-empty"); for (int i = 0; i < 3; i++) key('E'); break;
-        case 3: key(VK_RETURN); break;
-        case 4: expect(shows("Safe Word") && shows("A recap for this test"), "the mission is in the list, with its recap"); shot("missions"); key(VK_RETURN); break;
-        case 5: expect(shows("From the beginning"), "the parts"); for (int i = 0; i < 2; i++) key(VK_DOWN); key(VK_RIGHT); break;
-        case 6: expect(shows("\xE2\x98\x85") && file("favorites.txt").rfind("ban_safe ", 0) == 0, "Right marks a favorite"); key('R'); break;
-        case 7: expect(shows("A name for this part"), "R asks for a name"); type("Test NAME!"); break;
-        case 8: expect(shows("Test NAME!"), "typing, with Shift"); shot("name"); key(VK_BACK); key(VK_BACK); type("e, F5?"); key(VK_RETURN); break;
-        case 9: expect(shows("2. Test NAMe, F5?") && file("names.txt").find(" 0 Test NAMe, F5?") != std::string::npos, "Enter saves the name"); shot("parts"); key('R'); break;
-        case 10: type("xx"); key(VK_ESCAPE); break;
-        case 11: expect(shows("2. Test NAMe, F5?"), "Esc keeps the old name"); key(VK_BACK); key(VK_BACK); key('Q'); key('Q'); break;
-        case 12: expect(heightOf("Mission & Moments Replay on") > heightOf("Do not save. Load") && heightOf("Mission & Moments Replay on") < below, "and goes up when that card is gone, to below the replay frame"); expect(shows("REPLAY MODE") && heightOf("The mission: the part") < 0.03f && heightOf("Do not save. Load") < 0.06f, "Settings show an example of that frame, in the corner"); expect(shows("Send scene names") && shows("1 new"), "the names can be sent"); shot("settings"); key(VK_UP); key(VK_UP); key(VK_RETURN); break;
+        case 2: expect(shows("No favorite moments yet"), "the favorites are empty"); shot("favorites-empty"); for (int i = 0; i < 3; i++) key('E'); key(VK_RETURN); break;
+        case 3: expect(shows("Safe Word") && shows("A recap for this test"), "the mission is in the list, with its recap"); shot("missions"); key(VK_RETURN); break;
+        case 4: expect(shows("From the beginning"), "the parts"); for (int i = 0; i < 2; i++) key(VK_DOWN); key(VK_RIGHT); break;
+        case 5: expect(shows("\xE2\x98\x85") && file("favorites.txt").rfind("ban_safe ", 0) == 0, "Right marks a favorite"); key('R'); break;
+        case 6: expect(shows("A name for this part"), "R asks for a name"); type("Test NAME!"); break;
+        case 7: expect(shows("Test NAME!"), "typing, with Shift"); shot("name"); key(VK_BACK); key(VK_BACK); type("e, F5?"); key(VK_RETURN); break;
+        case 8: expect(shows("2. Test NAMe, F5?") && file("names.txt").find(" 0 Test NAMe, F5?") != std::string::npos, "Enter saves the name"); shot("parts"); key('R'); break;
+        case 9: type("xx"); key(VK_ESCAPE); break;
+        case 10: expect(shows("2. Test NAMe, F5?"), "Esc keeps the old name"); key(VK_BACK); key(VK_BACK); key('Q'); key('Q'); break;
+        case 11: expect(heightOf("Mission & Moments Replay on") > heightOf("Do not save. Load") && heightOf("Mission & Moments Replay on") < below, "and goes up when that card is gone, to below the replay frame"); expect(shows("REPLAY MODE") && heightOf("The mission: the part") < 0.03f && heightOf("Do not save. Load") < 0.06f, "Settings show an example of that frame, in the corner"); g_cut = true, startOf3d(); break;
+        case 12: expect(heightOf("The mission: the part") > 0.07f && heightOf("Mission & Moments Replay on") > heightOf("Do not save. Load"), "a cutscene in 3D: the frame goes below the black bar, and the card stays below the frame"); expect(shows("Send scene names") && shows("1 new"), "the names can be sent"); shot("settings"); key(VK_UP); key(VK_UP); key(VK_RETURN); break;
         case 13:
             names = file("send-names.url");
             expect(names.find("issues/new?template=scene-names.yml&version=") != std::string::npos && names.find("&title=%5BScene+names%5D+1+name&names=") != std::string::npos &&
                    names.find("Safe+Word%2C+part+2+%7C+Test+NAMe%2C+F5%3F%0A") != std::string::npos, "the form is filled in");
             expect(shows("all sent"), "and the names count as sent");
+            expect(heightOf("Mission & Moments Replay on") > 0.09f, "without the frame, the card is below the bar too");
+            g_cut = false;
             key('Q');
             break;
-        case 14: expect(shows("Safe Word: Test NAMe, F5?"), "the favorite has the new name"); shot("favorites"); key(VK_RETURN); break;
+        case 14: expect(shows("Safe Word: Test NAMe, F5?"), "the favorite has the new name"); expect(heightOf("Mission & Moments Replay on") < 0.07f, "after the cutscene, the card goes up again"); shot("favorites"); key(VK_RETURN); break;
         case 15: expect(shows("Starts at") && shows("Safe Word: Test NAMe, F5?") && shows("Save by hand before this") && shows("Never save by hand during the replay") && shows("Load your manual save when you are done"), "a favorite opens its start page"); expect(heightOf("Load your manual save") > 0.3f && heightOf("Load your manual save") < 0.8f, "and the last rule for the saves is inside the window"); shot("confirm"); key(VK_BACK); break;
         case 16: expect(shows("Safe Word: Test"), "Back goes to the favorites"); key('F'), key(VK_BACK); break;
         case 17: expect(shows("Safe Word: Test") && !shows("remove it") && !file("favorites.txt").empty(), "Back keeps the favorite"); key(VK_LEFT), key(VK_RETURN); break;
@@ -307,6 +315,7 @@ API uint64_t* nativeCall() {
     const uint32_t a = static_cast<uint32_t>(g_args[0]);
     if (g_id == 0x1F246A04BDDA99AE) g_ret[0] = g_args[1] == 7 && a == joaat("ban_safe");
     if (g_id == 0x9410969FAAADA3CB) g_ret[0] = 7;
+    if (g_id == 0x5729033625EDA6F2) g_ret[0] = g_cut;
     return g_ret;
 }
 API int flowRun(const char* line, char* out, int size) {

@@ -264,12 +264,16 @@ try {
     if ($LASTEXITCODE) { throw 'vicerpf could not read the start rules.' }
     & $tool convert "$(Join-Path $game $rulesIn)/$flowEntry" -o (Join-Path $work 'flow') | Out-Null
     if ($LASTEXITCODE) { throw 'vicerpf could not read the story steps.' }
-    # cmd writes the bytes as they are. PowerShell 5 would change them.
+    # .NET copies the bytes as they are: PowerShell 5 would change them, and a .cmd file breaks on a path with accents.
     $raw = Join-Path $work 'starts.bin'
-    $bat = Join-Path $work 'cat.cmd'
-    Set-Content $bat "@`"$tool`" cat `"$(Join-Path $game $startsIn)/$startsEntry`" > `"$raw`"" -Encoding Default
-    & $env:ComSpec /d /c "`"$bat`""
-    if ($LASTEXITCODE -or -not (Test-Path $raw)) { throw 'vicerpf could not read the start places.' }
+    $start = New-Object Diagnostics.ProcessStartInfo $tool, "cat `"$(Join-Path $game $startsIn)/$startsEntry`""
+    $start.UseShellExecute = $false
+    $start.RedirectStandardOutput = $true
+    $cat = [Diagnostics.Process]::Start($start)
+    $file = [IO.File]::Create($raw)
+    try { $cat.StandardOutput.BaseStream.CopyTo($file) } finally { $file.Dispose() }
+    $cat.WaitForExit()
+    if ($cat.ExitCode) { throw 'vicerpf could not read the start places.' }
 
     $hash = @{}
     foreach ($m in $missions) { $hash[$m] = [MissionLists]::Hash($m) }
@@ -278,16 +282,16 @@ try {
     $xml = New-Object Xml.XmlDocument
     $xml.Load((Get-ChildItem (Join-Path $work 'rules') -Recurse -Filter *.xml | Select-Object -First 1).FullName)
     $events = @{}
-    foreach ($e in $xml.SelectNodes('//Item[@type="_0x199C43CD"]')) { $events[(Get-Field $e 'F8628AD3')] = $e }
+    foreach ($e in $xml.SelectNodes('//Item[@type="_0x199C43CD"]')) { $events[[MissionLists]::Hash((Get-Field $e 'F8628AD3'))] = $e }  # a hash, or a name in newer versions of vicerpf
     $rules = foreach ($m in $missions) {
-        $e = $events[('0x{0:X8}' -f $hash[$m])]
+        $e = $events[$hash[$m]]
         if ($e) { Get-RuleLine $m $e }
     }
     $starts = foreach ($m in $missions) {
         $p = $null
         if ($found.ContainsKey($hash[$m])) { $p = $found[$hash[$m]] }
-        elseif ($m -like '0x*' -and $events[('0x{0:X8}' -f $hash[$m])]) {  # a side mission: the place of its event
-            $at = (Get-Field $events[('0x{0:X8}' -f $hash[$m])] '250C9748') -split ',' | ForEach-Object { [double]::Parse($_.Trim(), $inv) }
+        elseif ($m -like '0x*' -and $events[$hash[$m]]) {  # a side mission: the place of its event
+            $at = (Get-Field $events[$hash[$m]] '250C9748') -split ',' | ForEach-Object { [double]::Parse($_.Trim(), $inv) }
             if ($at.Count -ge 3 -and [Math]::Abs($at[0]) -gt 1 -and [Math]::Abs($at[1]) -gt 1) { $p = $at }
         }
         if ($p) { [string]::Format($inv, '{0} {1:F2} {2:F2} {3:F2}', $m, $p[0], $p[1], $p[2]) }

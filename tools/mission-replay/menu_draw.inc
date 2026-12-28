@@ -500,6 +500,33 @@ static void drawCard(float x, float y, const std::vector<std::string>& lines, To
     for (size_t i = 0; i < lines.size(); i++)
         uiText(title && !i ? BOLD : PLAIN, x + 28, y + 39 + 32 * static_cast<float>(i), title && !i ? 27.0f : 24.0f, 0, kWhite, lines[i], kCardW - 44);
 }
+// The 3D mod lays the interface of the game over the picture, and with it the black bars of a cutscene. What ViceHook drew in
+// a bar is then hidden, so the corner starts below the bar. Without that mod the frame is on the bar, where it covers nothing.
+// Two signs of a cutscene, because neither is proven alone: a native that ViceHook uses for it, and a picture that does not come
+// from the camera of play (two pointers, build 1.0.2.1).
+static bool underBar() {
+    static ULONGLONG next = 0;
+    static int last = 0;
+    if (GetTickCount64() < next) return last > 0;
+    next = GetTickCount64() + 100;
+    int now = 0;
+    if (GetModuleHandleW(L"vice_city_3d.dll")) {
+        const uint64_t image = gameImage(), play = image ? q64(image + 0x99FECE8) : 0, shown = image ? q64(image + 0x98C14E8) : 0;
+        now = (askBool(0x5729033625EDA6F2ull, Args{}) ? 1 : 0) | (play && shown && play != shown ? 2 : 0);
+    }
+    if (now != last) logf("cutscene in 3D: native %d, other camera %d", now & 1, now >> 1);
+    return (last = now) > 0;
+}
+static float g_drop;  // how much lower the top right corner is now
+static void moveCorner() {
+    static ULONGLONG before = 0;
+    const ULONGLONG now = GetTickCount64();
+    const float to = underBar() ? barHigh(g_view.w / g_view.k, g_view.h / g_view.k) : 0;
+    g_drop += (to - g_drop) * (1 - std::exp(-static_cast<float>(std::min<ULONGLONG>(now - before, 100)) * 0.02f));
+    before = now;
+}
+static bool g_frameTop;  // the REPLAY MODE frame is in that corner, and the cards stand below it
+
 // The height of all cards above MINE, of all mods. In lines of a 1080 screen.
 static float cardsAbove(ULONGLONG now, const Message& mine) {
     float sum = 0;
@@ -529,7 +556,7 @@ static void drawMessages() {
                 g_places[i].since = static_cast<LONG64>(now), g_places[i].height = (cardHigh(lines.size()) + 12) * line, m.place = i;
             }
         }
-        const float to = 40 + cardsAbove(now, m) / line;
+        const float to = 40 + cardsAbove(now, m) / line + (g_frameTop ? 0 : g_drop);
         m.y = m.y < 0 ? to : m.y + (to - m.y) * step;
         const float rest = 1 - std::min(1.0f, static_cast<float>(now - m.since) / 250);
         g_view.fade = std::min(1 - rest, std::min(1.0f, static_cast<float>(m.until - now) / 300));
@@ -568,6 +595,8 @@ static void drawStatus(bool example) {
     const float to = g_corner == TOP_RIGHT && !example && armed() ? 100.0f : 0.0f;
     aside += (to - aside) * (1 - std::exp(-static_cast<float>(std::min<ULONGLONG>(now - before, 100)) * 0.02f));
     before = now, at.x -= aside;
+    g_frameTop = g_corner == TOP_RIGHT;
+    if (g_frameTop) at.y += g_drop;
     const float x = at.x + 18;
     g_statusEnd = g_corner == TOP_CENTER ? at.y + boxHigh + 12 : 0;
     keepTop(g_corner == TOP_RIGHT ? (at.y + boxHigh + 12 - 40) * g_view.k * 1080 / g_view.h : 0);  // the first card starts at 40

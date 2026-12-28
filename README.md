@@ -67,12 +67,13 @@ The recap picture and text are blurred here. In the game you see them. They come
 1. **Close the game.**
 2. **Install [ViceHook](https://github.com/0x000NULL/vicehook/releases/latest)** 0.9.0 or later: open its zip and double-click `install.bat`. It finds your `mods` folder.
 3. **Download** the zip from [Releases](https://github.com/bwcon/vice-mission-replay/releases) and open it.
-4. **Copy** `MissionReplay.asi` and the folder `MissionReplay` into your `mods` folder. It is the folder `mods` of your game runner, the one that has `ViceHook.dll`.
+4. **Copy** `MissionReplay.asi`, `MissionReplay.manifest.ini` and the folder `MissionReplay` into your `mods` folder. It is the folder `mods` of your game runner, the one that has `ViceHook.dll`.
 
    ```
    mods
    ├── ViceHook.dll        <- from step 2
    ├── MissionReplay.asi   <- copy this
+   ├── MissionReplay.manifest.ini  <- this
    └── MissionReplay       <- and this folder
    ```
 5. **Open** the folder `mods\MissionReplay` and double-click **Get lists.cmd**. This step is necessary: without it, the menu has no mission data.
@@ -249,7 +250,7 @@ If you have VISE Menu 0.5.0 or later, look in *Extensions & Custom Menus*, *Miss
 <details>
 <summary>Remove the mod</summary>
 
-First load your manual save and wait for "The autosave is your real story again". Then close the game, and delete `MissionReplay.asi` and the folder `MissionReplay`. Your save backups are in that folder too, so copy them if you want to keep them.
+First load your manual save and wait for "The autosave is your real story again". Then close the game, and delete `MissionReplay.asi`, `MissionReplay.manifest.ini` and the folder `MissionReplay`. Your save backups are in that folder too, so copy them if you want to keep them.
 
 </details>
 
